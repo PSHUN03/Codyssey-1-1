@@ -211,3 +211,156 @@ form.addEventListener('submit', (event) => {
   form.reset();
 });
 
+// =========================================================
+// 7. GitHub 프로젝트 목록
+//    흐름: API 호출 → status 상태 변경(loading/success/error/empty) → Projects 영역 다시 그림
+//          필터 클릭 → filter 상태 변경 → 같은 render 함수로 목록만 다시 그림
+// =========================================================
+const statusEl = document.querySelector('.project-status');
+const gridEl = document.querySelector('.project-grid');
+const filtersEl = document.querySelector('.project-filters');
+
+const ALL = '전체';
+const NO_LANGUAGE = '기타';
+
+const projectState = {
+  status: 'loading', // 'loading' | 'success' | 'error' | 'empty'
+  repos: [],
+  filter: ALL,
+  errorMessage: '',
+};
+
+const setProjectState = (changes) => {
+  Object.assign(projectState, changes);
+  renderProjects();
+};
+
+// 저장소 설명처럼 외부에서 온 글자를 innerHTML에 넣기 전에 HTML 특수문자를 바꿔 둔다.
+const escapeHTML = (text) => text
+  .replaceAll('&', '&amp;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;')
+  .replaceAll("'", '&#39;');
+
+const formatDate = (isoString) => new Date(isoString).toLocaleDateString('ko-KR', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+
+const createCard = ({ name, html_url: url, description, language, stargazers_count: stars, pushed_at: pushedAt }) => `
+  <article class="project-card reveal">
+    <h3 class="project-name">
+      <a href="${url}" target="_blank" rel="noopener noreferrer">${escapeHTML(name)}</a>
+    </h3>
+    <p class="project-desc">${description ? escapeHTML(description) : '설명이 없는 저장소입니다.'}</p>
+    <p class="project-meta">
+      <span class="project-lang">${escapeHTML(language ?? NO_LANGUAGE)}</span>
+      <span>Stars ${stars}</span>
+      <span>${formatDate(pushedAt)} 수정</span>
+    </p>
+  </article>
+`;
+
+const getLanguages = (repos) => {
+  const languages = repos.map(({ language }) => language ?? NO_LANGUAGE);
+  return [ALL, ...new Set(languages)];
+};
+
+const renderFilters = () => {
+  if (projectState.status !== 'success') {
+    filtersEl.innerHTML = '';
+    return;
+  }
+  filtersEl.innerHTML = getLanguages(projectState.repos)
+    .map((language) => {
+      const isActive = language === projectState.filter;
+      return `<button class="filter-btn${isActive ? ' active' : ''}" type="button" data-language="${escapeHTML(language)}" aria-pressed="${isActive}">${escapeHTML(language)}</button>`;
+    })
+    .join('');
+};
+
+const renderProjects = () => {
+  const { status, repos, filter, errorMessage } = projectState;
+  renderFilters();
+
+  if (status === 'loading') {
+    statusEl.innerHTML = '<div class="spinner" aria-hidden="true"></div><p>로딩 중...</p>';
+    gridEl.innerHTML = '';
+    return;
+  }
+
+  if (status === 'error') {
+    statusEl.innerHTML = `
+      <p class="status-error">프로젝트를 불러올 수 없습니다.</p>
+      <p class="status-detail">${escapeHTML(errorMessage)}</p>
+      <button class="btn btn-outline retry-btn" type="button">다시 시도</button>
+    `;
+    gridEl.innerHTML = '';
+    return;
+  }
+
+  if (status === 'empty') {
+    statusEl.innerHTML = '<p>표시할 프로젝트가 없습니다.</p>';
+    gridEl.innerHTML = '';
+    return;
+  }
+
+  // success: 현재 필터에 맞는 저장소만 카드로 만든다.
+  const visibleRepos = filter === ALL
+    ? repos
+    : repos.filter(({ language }) => (language ?? NO_LANGUAGE) === filter);
+
+  statusEl.innerHTML = '';
+  gridEl.innerHTML = visibleRepos.map(createCard).join('');
+  observeReveal(gridEl.querySelectorAll('.reveal'));
+};
+
+const fetchRepos = async () => {
+  setProjectState({ status: 'loading', errorMessage: '' });
+
+  try {
+    const response = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=pushed&per_page=100`);
+
+    if (response.status === 403) {
+      throw new Error('GitHub API 요청 한도(시간당 60회)를 넘었습니다. 잠시 후 다시 시도해 주세요.');
+    }
+    if (!response.ok) {
+      throw new Error(`GitHub API가 오류를 돌려주었습니다. (상태 코드 ${response.status})`);
+    }
+
+    const data = await response.json();
+    const repos = data
+      .filter(({ fork }) => !fork)
+      .sort((a, b) => new Date(b.pushed_at) - new Date(a.pushed_at));
+
+    setProjectState({
+      status: repos.length > 0 ? 'success' : 'empty',
+      repos,
+      filter: ALL,
+    });
+  } catch (error) {
+    // 네트워크가 끊긴 경우 fetch 자체가 TypeError를 던진다.
+    const message = error instanceof TypeError
+      ? '네트워크 연결을 확인해 주세요.'
+      : error.message;
+    setProjectState({ status: 'error', errorMessage: message });
+  }
+};
+
+// 필터 버튼과 다시 시도 버튼은 render 때마다 새로 만들어지므로, 부모 요소에 이벤트를 한 번만 건다.
+filtersEl.addEventListener('click', ({ target }) => {
+  const button = target.closest('.filter-btn');
+  if (button) {
+    setProjectState({ filter: button.dataset.language });
+  }
+});
+
+statusEl.addEventListener('click', ({ target }) => {
+  if (target.closest('.retry-btn')) {
+    fetchRepos();
+  }
+});
+
+fetchRepos();
