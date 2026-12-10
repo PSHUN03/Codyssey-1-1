@@ -1,0 +1,153 @@
+// 이 파일은 index.html에서 defer로 불러오므로, 실행 시점에는 HTML 요소가 모두 만들어져 있다.
+// 기능마다 "상태(state) → 렌더(render)" 흐름으로 나눴다.
+//   이벤트가 일어나면 상태 값만 바꾸고, 화면은 render 함수가 상태를 보고 다시 그린다.
+
+// =========================================================
+// 설정값 (README에 같은 값을 적어 두었다)
+// =========================================================
+const GITHUB_USER = 'PSHUN03';
+const NAV_SCROLL_OFFSET = 60;   // 이만큼 내려가면 네비게이션 배경색을 바꾼다 (px)
+const SCROLL_TOP_OFFSET = 300;  // 이만큼 내려가면 맨 위로 버튼을 보여 준다 (px)
+const REVEAL_THRESHOLD = 0.2;   // 요소가 20% 보이면 나타나는 애니메이션을 실행한다
+const THEME_KEY = 'theme';      // 로컬스토리지에 테마를 저장하는 키
+
+// =========================================================
+// 1. 다크 모드
+//    흐름: 토글 클릭 → theme 상태 변경 → <html data-theme> 갱신 → CSS 변수가 바뀌어 전체 색이 바뀜
+// =========================================================
+const root = document.documentElement;
+const themeToggle = document.querySelector('.theme-toggle');
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+const renderTheme = (theme) => {
+  root.dataset.theme = theme;
+  const isDark = theme === 'dark';
+  themeToggle.textContent = isDark ? '라이트' : '다크';
+  themeToggle.setAttribute('aria-label', isDark ? '라이트 모드로 전환' : '다크 모드로 전환');
+};
+
+// 저장된 값이 있으면 그것을 쓰고, 없으면 운영체제 설정(prefers-color-scheme)을 따른다.
+const getInitialTheme = () => {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === 'light' || saved === 'dark') {
+    return saved;
+  }
+  return systemDark.matches ? 'dark' : 'light';
+};
+
+let theme = getInitialTheme();
+renderTheme(theme);
+
+themeToggle.addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, theme);
+  renderTheme(theme);
+});
+
+// 사용자가 직접 고른 적이 없을 때만 운영체제 설정 변경을 따라간다.
+systemDark.addEventListener('change', (event) => {
+  if (localStorage.getItem(THEME_KEY)) {
+    return;
+  }
+  theme = event.matches ? 'dark' : 'light';
+  renderTheme(theme);
+});
+
+// =========================================================
+// 2. 햄버거 메뉴와 부드러운 스크롤
+// =========================================================
+const navToggle = document.querySelector('.nav-toggle');
+const navMenu = document.querySelector('.nav-menu');
+const navLinks = document.querySelectorAll('.nav-link');
+
+const setMenuOpen = (isOpen) => {
+  navMenu.classList.toggle('active', isOpen);
+  navToggle.classList.toggle('active', isOpen);
+  navToggle.setAttribute('aria-expanded', String(isOpen));
+  navToggle.setAttribute('aria-label', isOpen ? '메뉴 닫기' : '메뉴 열기');
+};
+
+navToggle.addEventListener('click', () => {
+  setMenuOpen(!navMenu.classList.contains('active'));
+});
+
+// 페이지 안의 앵커 링크(#about 등)는 기본 이동을 막고 부드럽게 스크롤한다.
+document.querySelectorAll('a[href^="#"]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    const target = document.querySelector(link.getAttribute('href'));
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth' });
+    setMenuOpen(false);
+  });
+});
+
+// =========================================================
+// 3. 스크롤에 따른 네비게이션 배경, 맨 위로 버튼
+// =========================================================
+const header = document.querySelector('.site-header');
+const scrollTopBtn = document.querySelector('.scroll-top');
+
+const handleScroll = () => {
+  const { scrollY } = window;
+  header.classList.toggle('scrolled', scrollY >= NAV_SCROLL_OFFSET);
+  scrollTopBtn.classList.toggle('visible', scrollY >= SCROLL_TOP_OFFSET);
+};
+
+window.addEventListener('scroll', handleScroll, { passive: true });
+handleScroll(); // 새로고침했을 때 이미 내려가 있는 경우도 처리한다
+
+scrollTopBtn.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+// =========================================================
+// 4. 스크롤 애니메이션 (IntersectionObserver)
+//    화면에 20% 이상 보이면 is-visible 클래스를 붙이고, 한 번 보인 요소는 더 관찰하지 않는다.
+// =========================================================
+const revealObserver = new IntersectionObserver((entries, observer) => {
+  entries.forEach(({ isIntersecting, target }) => {
+    if (isIntersecting) {
+      target.classList.add('is-visible');
+      observer.unobserve(target);
+    }
+  });
+}, { threshold: REVEAL_THRESHOLD });
+
+const observeReveal = (elements) => {
+  elements.forEach((element) => revealObserver.observe(element));
+};
+
+observeReveal(document.querySelectorAll('.reveal'));
+
+// =========================================================
+// 5. Hero 타이핑 효과
+//    HTML에는 문장 전체가 들어 있어서, JS가 동작하지 않아도 내용은 보인다.
+// =========================================================
+const typingEl = document.querySelector('.typing');
+
+const startTyping = (element, speed = 90) => {
+  const { text } = element.dataset;
+  let index = 0;
+  element.textContent = '';
+  element.classList.add('is-typing');
+
+  const typeNext = () => {
+    index += 1;
+    element.textContent = text.slice(0, index);
+    if (index < text.length) {
+      setTimeout(typeNext, speed);
+    } else {
+      setTimeout(() => element.classList.remove('is-typing'), 1500);
+    }
+  };
+
+  typeNext();
+};
+
+if (typingEl && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  startTyping(typingEl);
+}
+
