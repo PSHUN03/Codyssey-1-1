@@ -670,8 +670,9 @@ section {
     padding: 0 var(--space-xl);
   }
 
+  /* 세로로 아주 긴 화면에서 첫 화면이 지나치게 비지 않도록 최대 760px로 제한한다 */
   .hero {
-    min-height: 88vh;
+    min-height: min(88vh, 760px);
     padding-bottom: 0;
   }
 
