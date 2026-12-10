@@ -151,3 +151,63 @@ if (typingEl && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) 
   startTyping(typingEl);
 }
 
+// =========================================================
+// 6. 문의 폼 검증
+//    흐름: 입력/제출 → 필드별 에러 상태 계산 → 에러 메시지 표시/숨김
+// =========================================================
+const form = document.querySelector('.contact-form');
+const successMessage = document.querySelector('.form-success');
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// 필드 이름별 검사 규칙. 문제가 있으면 에러 문장을, 없으면 빈 문자열을 돌려준다.
+const validators = {
+  name: (value) => (value ? '' : '이름을 입력해 주세요.'),
+  email: (value) => {
+    if (!value) {
+      return '이메일을 입력해 주세요.';
+    }
+    return EMAIL_PATTERN.test(value) ? '' : '이메일 형식이 올바르지 않습니다. 예: name@example.com';
+  },
+  message: (value) => (value ? '' : '메시지를 입력해 주세요.'),
+};
+
+const renderFieldError = (field, message) => {
+  const wrapper = field.closest('.form-field');
+  const errorEl = document.querySelector(`#${field.id}-error`);
+  errorEl.textContent = message;
+  wrapper.classList.toggle('invalid', Boolean(message));
+  field.setAttribute('aria-invalid', String(Boolean(message)));
+};
+
+const validateField = (field) => {
+  const message = validators[field.name](field.value.trim());
+  renderFieldError(field, message);
+  return message === '';
+};
+
+// 한 번 에러가 났던 칸은 입력할 때마다 다시 검사해서, 고치는 즉시 메시지가 사라지게 한다.
+form.addEventListener('input', ({ target }) => {
+  successMessage.textContent = '';
+  if (target.closest('.form-field').classList.contains('invalid')) {
+    validateField(target);
+  }
+});
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+
+  const fields = [form.elements.name, form.elements.email, form.elements.message];
+  const results = fields.map(validateField);
+  const isValid = results.every(Boolean);
+
+  if (!isValid) {
+    successMessage.textContent = '';
+    fields[results.indexOf(false)].focus();
+    return;
+  }
+
+  const name = form.elements.name.value.trim();
+  successMessage.textContent = `${name}님, 메시지가 확인되었습니다. (이 페이지는 실제로 메일을 보내지 않습니다)`;
+  form.reset();
+});
+
