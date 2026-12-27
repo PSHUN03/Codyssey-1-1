@@ -583,9 +583,18 @@ section {
   align-self: flex-start;
 }
 
-.form-success {
+.form-status {
   color: var(--color-success);
   font-weight: 500;
+}
+
+.form-status.is-error {
+  color: var(--color-error);
+}
+
+.contact-form .btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 /* =========================================================

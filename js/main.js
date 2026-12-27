@@ -10,6 +10,7 @@ const NAV_SCROLL_OFFSET = 60;   // 이만큼 내려가면 네비게이션 배경
 const SCROLL_TOP_OFFSET = 300;  // 이만큼 내려가면 맨 위로 버튼을 보여 준다 (px)
 const REVEAL_THRESHOLD = 0.2;   // 요소가 20% 보이면 나타나는 애니메이션을 실행한다
 const THEME_KEY = 'theme';      // 로컬스토리지에 테마를 저장하는 키
+const FORM_ENDPOINT = '';       // Formspree 폼 주소. 비어 있으면 전송하지 않고 입력 검증까지만 한다
 
 // =========================================================
 // 1. 다크 모드
@@ -55,21 +56,26 @@ systemDark.addEventListener('change', (event) => {
 
 // =========================================================
 // 2. 햄버거 메뉴와 부드러운 스크롤
+//    흐름: 버튼 클릭 → isMenuOpen 상태 변경 → 메뉴와 버튼의 active 클래스 갱신
 // =========================================================
 const navToggle = document.querySelector('.nav-toggle');
 const navMenu = document.querySelector('.nav-menu');
-const navLinks = document.querySelectorAll('.nav-link');
 
-const setMenuOpen = (isOpen) => {
-  navMenu.classList.toggle('active', isOpen);
-  navToggle.classList.toggle('active', isOpen);
-  navToggle.setAttribute('aria-expanded', String(isOpen));
-  navToggle.setAttribute('aria-label', isOpen ? '메뉴 닫기' : '메뉴 열기');
+let isMenuOpen = false;
+
+const renderMenu = () => {
+  navMenu.classList.toggle('active', isMenuOpen);
+  navToggle.classList.toggle('active', isMenuOpen);
+  navToggle.setAttribute('aria-expanded', String(isMenuOpen));
+  navToggle.setAttribute('aria-label', isMenuOpen ? '메뉴 닫기' : '메뉴 열기');
 };
 
-navToggle.addEventListener('click', () => {
-  setMenuOpen(!navMenu.classList.contains('active'));
-});
+const setMenuOpen = (nextOpen) => {
+  isMenuOpen = nextOpen;
+  renderMenu();
+};
+
+navToggle.addEventListener('click', () => setMenuOpen(!isMenuOpen));
 
 // 페이지 안의 앵커 링크(#about 등)는 기본 이동을 막고 부드럽게 스크롤한다.
 document.querySelectorAll('a[href^="#"]').forEach((link) => {
@@ -152,12 +158,42 @@ if (typingEl && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) 
 }
 
 // =========================================================
-// 6. 문의 폼 검증
-//    흐름: 입력/제출 → 필드별 에러 상태 계산 → 에러 메시지 표시/숨김
+// 6. 문의 폼 검증과 전송
+//    흐름: 칸 벗어남/입력/제출 → formState.errors 변경 → 입력칸 아래 에러 메시지 표시/숨김
+//          제출 → formState.sendStatus 변경(sending → success/error) → 버튼과 안내 문구 변경
 // =========================================================
 const form = document.querySelector('.contact-form');
-const successMessage = document.querySelector('.form-success');
+const formStatus = document.querySelector('.form-status');
+const submitButton = form.querySelector('button[type="submit"]');
+const fields = [form.elements.name, form.elements.email, form.elements.message];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const formState = {
+  errors: { name: '', email: '', message: '' }, // 빈 문자열이면 문제가 없다는 뜻
+  sendStatus: 'idle', // 'idle' | 'sending' | 'success' | 'error'
+  notice: '',         // 버튼 아래에 보여 줄 안내 문구
+};
+
+const renderForm = () => {
+  const { errors, sendStatus, notice } = formState;
+
+  fields.forEach((field) => {
+    const message = errors[field.name];
+    document.querySelector(`#${field.id}-error`).textContent = message;
+    field.closest('.form-field').classList.toggle('invalid', message !== '');
+    field.setAttribute('aria-invalid', String(message !== ''));
+  });
+
+  submitButton.disabled = sendStatus === 'sending';
+  submitButton.textContent = sendStatus === 'sending' ? '보내는 중...' : '보내기';
+  formStatus.textContent = notice;
+  formStatus.classList.toggle('is-error', sendStatus === 'error');
+};
+
+const setFormState = (changes) => {
+  Object.assign(formState, changes);
+  renderForm();
+};
 
 // 필드 이름별 검사 규칙. 문제가 있으면 에러 문장을, 없으면 빈 문자열을 돌려준다.
 const validators = {
@@ -171,44 +207,67 @@ const validators = {
   message: (value) => (value ? '' : '메시지를 입력해 주세요.'),
 };
 
-const renderFieldError = (field, message) => {
-  const wrapper = field.closest('.form-field');
-  const errorEl = document.querySelector(`#${field.id}-error`);
-  errorEl.textContent = message;
-  wrapper.classList.toggle('invalid', Boolean(message));
-  field.setAttribute('aria-invalid', String(Boolean(message)));
-};
+const getFieldError = ({ name, value }) => validators[name](value.trim());
 
-const validateField = (field) => {
-  const message = validators[field.name](field.value.trim());
-  renderFieldError(field, message);
-  return message === '';
-};
-
-// 한 번 에러가 났던 칸은 입력할 때마다 다시 검사해서, 고치는 즉시 메시지가 사라지게 한다.
-form.addEventListener('input', ({ target }) => {
-  successMessage.textContent = '';
-  if (target.closest('.form-field').classList.contains('invalid')) {
-    validateField(target);
+// 입력칸을 벗어나면 바로 검사한다. blur는 부모로 전달되지 않아서 전달되는 focusout을 쓴다.
+form.addEventListener('focusout', ({ target }) => {
+  if (fields.includes(target)) {
+    setFormState({ errors: { ...formState.errors, [target.name]: getFieldError(target) } });
   }
 });
 
-form.addEventListener('submit', (event) => {
+// 에러가 있던 칸은 입력할 때마다 다시 검사해서, 고치는 즉시 메시지가 사라지게 한다.
+form.addEventListener('input', ({ target }) => {
+  const { errors } = formState;
+  const nextError = errors[target.name] ? getFieldError(target) : '';
+  setFormState({ errors: { ...errors, [target.name]: nextError }, sendStatus: 'idle', notice: '' });
+});
+
+// Accept 헤더를 JSON으로 주면 Formspree가 페이지를 이동시키지 않고 결과만 돌려준다.
+const sendForm = async () => {
+  const response = await fetch(FORM_ENDPOINT, {
+    method: 'POST',
+    body: new FormData(form),
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`전송에 실패했습니다. (HTTP ${response.status})`);
+  }
+};
+
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
 
-  const fields = [form.elements.name, form.elements.email, form.elements.message];
-  const results = fields.map(validateField);
-  const isValid = results.every(Boolean);
+  const errors = {
+    name: getFieldError(form.elements.name),
+    email: getFieldError(form.elements.email),
+    message: getFieldError(form.elements.message),
+  };
+  setFormState({ errors, sendStatus: 'idle', notice: '' });
 
-  if (!isValid) {
-    successMessage.textContent = '';
-    fields[results.indexOf(false)].focus();
+  const firstInvalid = fields.find((field) => errors[field.name]);
+  if (firstInvalid) {
+    firstInvalid.focus();
     return;
   }
 
   const name = form.elements.name.value.trim();
-  successMessage.textContent = `${name}님, 메시지가 확인되었습니다. (이 페이지는 실제로 메일을 보내지 않습니다)`;
-  form.reset();
+  if (!FORM_ENDPOINT) {
+    setFormState({ sendStatus: 'success', notice: `${name}님, 입력 내용을 확인했습니다. (메일 전송은 아직 연결하지 않았습니다)` });
+    form.reset();
+    return;
+  }
+
+  setFormState({ sendStatus: 'sending' });
+  try {
+    await sendForm();
+    form.reset();
+    setFormState({ sendStatus: 'success', notice: `${name}님, 메시지를 보냈습니다. 확인 후 답장드리겠습니다.` });
+  } catch (error) {
+    const notice = error instanceof TypeError ? '네트워크 연결을 확인한 뒤 다시 시도해 주세요.' : error.message;
+    setFormState({ sendStatus: 'error', notice });
+  }
 });
 
 // =========================================================
@@ -354,6 +413,8 @@ filtersEl.addEventListener('click', ({ target }) => {
   const button = target.closest('.filter-btn');
   if (button) {
     setProjectState({ filter: button.dataset.language });
+    // 버튼을 새로 그리면 키보드 포커스가 사라지므로, 선택된 버튼으로 되돌린다.
+    filtersEl.querySelector('.filter-btn.active').focus();
   }
 });
 
