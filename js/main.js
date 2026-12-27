@@ -10,7 +10,7 @@ const NAV_SCROLL_OFFSET = 60;   // 이만큼 내려가면 네비게이션 배경
 const SCROLL_TOP_OFFSET = 300;  // 이만큼 내려가면 맨 위로 버튼을 보여 준다 (px)
 const REVEAL_THRESHOLD = 0.2;   // 요소가 20% 보이면 나타나는 애니메이션을 실행한다
 const THEME_KEY = 'theme';      // 로컬스토리지에 테마를 저장하는 키
-const FORM_ENDPOINT = '';       // Formspree 폼 주소. 비어 있으면 전송하지 않고 입력 검증까지만 한다
+const FORM_ENDPOINT = 'https://formspree.io/f/xjyrjzvk'; // Formspree 폼 주소. 비어 있으면 전송하지 않고 입력 검증까지만 한다
 
 // =========================================================
 // 1. 다크 모드
