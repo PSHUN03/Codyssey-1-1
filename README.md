@@ -14,7 +14,7 @@ GitHub API로 공개 저장소 목록을 불러와 Projects 섹션에 카드로 
 | 마크업 | HTML5 시맨틱 태그 (`header`, `nav`, `main`, `section`, `article`, `footer`) |
 | 스타일 | CSS3 (CSS 변수, Flexbox, Grid, 미디어 쿼리, transition) |
 | 스크립트 | JavaScript ES6+ (화살표 함수, 템플릿 리터럴, 구조분해 할당, `fetch` + `async/await`) |
-| 외부 리소스 | Google Fonts (IBM Plex Sans KR) |
+| 외부 리소스 | Google Fonts (IBM Plex Sans KR), Formspree (문의 폼 메일 전달) |
 | 배포 | GitHub Pages |
 
 React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았습니다.
@@ -55,7 +55,8 @@ React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았�
   - 빈 칸과 이메일 형식을 검사하고, 오류 메시지는 각 입력칸 아래에 표시합니다.
   - 입력칸을 벗어날 때(`focusout`)와 제출할 때 검사합니다. 오류가 난 칸은 고치는 즉시 메시지가 사라집니다.
   - 제출하면 `preventDefault()`로 페이지 이동을 막고 성공 메시지를 보여 줍니다.
-  - Formspree 전송 코드는 있지만 폼 주소(`FORM_ENDPOINT`)가 비어 있어, 지금은 메일을 보내지 않고 입력 확인까지만 합니다.
+  - 검사를 통과하면 `fetch`로 Formspree에 보내고, Formspree가 메일로 전달합니다. 폼 주소는 `js/main.js`의 `FORM_ENDPOINT`에 있습니다.
+  - 전송 중에는 버튼을 잠그고, 실패하면 입력한 내용을 그대로 둔 채 오류 문구를 보여 줍니다.
 - Hero 타이핑 효과: 첫 문장이 한 글자씩 나타납니다.
 
 ## 기준값
@@ -127,4 +128,4 @@ python -m http.server 5500
 | 언어별 프로젝트 필터 | 완료 |
 | Hero 타이핑 효과 | 완료 |
 | 시스템 다크 모드 감지 (`prefers-color-scheme`) | 완료 |
-| Formspree / EmailJS 실제 전송 | 코드 작성, 폼 주소 연결 전 |
+| Formspree 실제 전송 | 연결 완료 |
