@@ -2,6 +2,7 @@
 
 외부 라이브러리 없이 HTML, CSS, JavaScript만으로 만든 반응형 자기소개 웹페이지입니다.
 GitHub API로 공개 저장소 목록을 불러와 Projects 섹션에 카드로 보여 줍니다.
+화면은 기와지붕이 이어진 미래 도시를 픽셀 그림으로 꾸몄습니다. 라이트 모드는 새벽, 다크 모드는 밤입니다.
 
 - 배포 URL: https://pshun03.github.io/Codyssey-1-1/
 - 저장소: https://github.com/PSHUN03/Codyssey-1-1
@@ -24,6 +25,14 @@ React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았�
 |---|---|---|
 | ![데스크톱 화면](docs/screenshots/desktop.png) | ![모바일 화면](docs/screenshots/mobile.png) | ![다크 모드 화면](docs/screenshots/dark.png) |
 
+## 디자인
+
+게임 산나비의 조선풍 사이버펑크 분위기에서 영감을 받았습니다. 게임의 캐릭터, 로고, 이미지는 쓰지 않았고, 배경과 프로필은 이 페이지용으로 새로 만든 그림입니다.
+
+- 프로필: 등불 모양 머리를 한 수리 로봇
+- 배경: 기와지붕 고층 건물과 등이 걸린 전선. 테마마다 그림이 따로 있고, CSS 변수 `--hero-image`로 색과 함께 바뀝니다.
+- 픽셀 그림은 `image-rendering: pixelated`를 써서 키워도 번지지 않게 했습니다.
+
 ## 기능
 
 - 반응형 레이아웃
@@ -44,7 +53,9 @@ React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았�
   - 언어별 필터 버튼이 있습니다.
 - 문의 폼
   - 빈 칸과 이메일 형식을 검사하고, 오류 메시지는 각 입력칸 아래에 표시합니다.
-  - 제출하면 `preventDefault()`로 페이지 이동을 막고 성공 메시지를 보여 줍니다. 실제 메일 전송은 하지 않습니다.
+  - 입력칸을 벗어날 때(`focusout`)와 제출할 때 검사합니다. 오류가 난 칸은 고치는 즉시 메시지가 사라집니다.
+  - 제출하면 `preventDefault()`로 페이지 이동을 막고 성공 메시지를 보여 줍니다.
+  - Formspree 전송 코드는 있지만 폼 주소(`FORM_ENDPOINT`)가 비어 있어, 지금은 메일을 보내지 않고 입력 확인까지만 합니다.
 - Hero 타이핑 효과: 첫 문장이 한 글자씩 나타납니다.
 
 ## 기준값
@@ -63,10 +74,12 @@ React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았�
 
 | 흐름 | 이벤트 | 상태 | 화면 변화 |
 |---|---|---|---|
-| 다크 모드 | 토글 버튼 클릭 | `theme` (`light` / `dark`) | `<html data-theme>`이 바뀌어 CSS 변수 값이 교체됨 |
+| 다크 모드 | 토글 버튼 클릭 | `theme` (`light` / `dark`) | `<html data-theme>`이 바뀌어 CSS 변수 값과 배경 그림이 교체됨 |
+| 햄버거 메뉴 | 햄버거 버튼, 메뉴 링크 클릭 | `isMenuOpen` (`true` / `false`) | 메뉴와 버튼의 `active` 클래스 추가/제거 |
 | 프로젝트 불러오기 | 페이지 로드, 다시 시도 클릭 | `projectState.status` (`loading` / `success` / `error` / `empty`) | 스피너, 카드 목록, 오류와 재시도 버튼, 빈 상태 문구 중 하나를 표시 |
 | 프로젝트 필터 | 언어 버튼 클릭 | `projectState.filter` | 선택한 언어의 카드만 다시 그림 |
-| 폼 검증 | 입력, 제출 | 필드별 오류 메시지 | 입력칸 아래 오류 문구와 테두리 색 표시/숨김 |
+| 폼 검증 | 칸 벗어남, 입력, 제출 | `formState.errors` (필드별 오류 문구) | 입력칸 아래 오류 문구와 테두리 색 표시/숨김 |
+| 폼 전송 | 제출 | `formState.sendStatus` (`idle` / `sending` / `success` / `error`) | 버튼 문구와 비활성화, 안내 문구 변경 |
 
 ## GitHub API 처리
 
@@ -90,7 +103,9 @@ React, Vue, jQuery, Bootstrap, Tailwind 같은 라이브러리는 쓰지 않았�
 |-- js/
 |   `-- main.js         인터랙션, 폼 검증, GitHub API 연동
 |-- images/
-|   `-- profile.svg     About 섹션 프로필 이미지
+|   |-- profile.png     About 섹션 프로필, 파비콘
+|   |-- city-dawn.png   Hero 배경 (라이트 모드)
+|   `-- city-night.png  Hero 배경 (다크 모드)
 `-- docs/
     `-- screenshots/    README 화면 캡처
 ```
@@ -112,4 +127,4 @@ python -m http.server 5500
 | 언어별 프로젝트 필터 | 완료 |
 | Hero 타이핑 효과 | 완료 |
 | 시스템 다크 모드 감지 (`prefers-color-scheme`) | 완료 |
-| Formspree / EmailJS 실제 전송 | 미구현 |
+| Formspree / EmailJS 실제 전송 | 코드 작성, 폼 주소 연결 전 |
