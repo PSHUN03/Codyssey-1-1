@@ -738,9 +738,10 @@ section {
     flex-shrink: 0;
   }
 
+  /* 오른쪽 아래의 위로 버튼에 링크가 가리지 않도록 왼쪽에 모은다 */
   .footer-inner {
     flex-direction: row;
-    justify-content: space-between;
+    gap: var(--space-lg);
   }
 }
 
